@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 2.8)
 
 project(bulk)
 option(WITH_BOOST_TEST "Whether to build Boost test" OFF)
+find_package(Threads REQUIRED)
 add_executable(${PROJECT_NAME} "main.cpp" "async.h")
 #set_target_properties(
 #        print_ip PROPERTIES
@@ -47,15 +48,14 @@ else ()
     target_compile_options(bulk PRIVATE
         -Wall -Wextra -pedantic -Werror
     )
-    #target_compile_options(helloworld PRIVATE
-    #    -Wall -Wextra -pedantic -Werror
-    #)
     if(WITH_BOOST_TEST)
         target_compile_options(test_version PRIVATE
             -Wall -Wextra -pedantic -Werror
         )
     endif()
 endif()
+
+target_link_libraries(${PROJECT_NAME} PRIVATE Threads::Threads)
 
 install(TARGETS bulk RUNTIME DESTINATION bin)
 
