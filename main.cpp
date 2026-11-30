@@ -5,9 +5,7 @@
 #include <fstream>
 #include <list>
 #include <memory>
-#include <thread>
 #include "async.h"
-//#include <pthread.h>
 
 /*class IObserver
 {
@@ -235,30 +233,41 @@ int main()//int argc, char* argv[])
     //std::shared_ptr<Terminal> shp_h = std::make_shared<Terminal>();
     //std::shared_ptr<FileLogger> shp_fl = std::make_shared<FileLogger>();
     Terminal shp_h;
+    FileLogger shp_fl;
 
     std::thread t(&Terminal::NotifyV, std::ref(shp_h));
+    std::thread t2(&FileLogger::NotifyV, std::ref(shp_fl));
+
     //std::thread t([&shp_h](){ shp_h.NotifyV(); });
     //Observable observable;
     //observable.AddObserver(shp_h);
     //observable.AddObserver(shp_fl);
 
-
+    unsigned int count_symbol = 3;
 
     while(input_str2.size() > 0){
-        std::string str_new = read(input_str2, 3);
+        std::string str_new = read(input_str2, count_symbol);
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
-        //std::cout << str_new << std::endl << "-----" << std::endl;
-        if(str_new.size() > 0) {
+        std::cout << "send string: " << str_new << std::endl;
+        if(str_new.size() >0){ //== count_symbol) {
             //receive(ctx, buffer);
             receive(ctx, str_new);
-        } else if (str_new.size() == 0) {
+        } /*else if((str_new.size() < count_symbol) && (str_new.size() > 0)) {
+            std::cout << "line <3 & >0" << std::endl;
+            receive(ctx, str_new);
+            break;
+        }*/
+        else if (str_new.size() == 0) {
+            std::cout << "end line" << std::endl;
             break;
         } /*else if (errno != EINTR) {
                     std::cerr << "Error reading stdin." << std::endl;
                     break;
         }*/
     }
+    disconnect(ctx);
     t.join();
+    t2.join();
     /*unsigned int N;
     if(argc > 1){
         N = std::stoi(argv[1]);
