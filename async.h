@@ -3,14 +3,17 @@
 #include <mutex>
 #include <condition_variable>
 #include <stdexcept>
-#include <thread.h>
+#include <thread>
+#include <atomic>
 
 //namespace simple {
 
 std::mutex m;
 std::condition_variable cv;
-bool ready = false;
-bool processed = false;
+std::atomic<bool> finished{false};//ready = false;
+std::atomic<bool> bt{false}, bf{false};
+std::atomic<int> count_l{0};
+//bool processed = false;
 std::vector<std::string> vec_str;
 
 template<typename T>
@@ -68,40 +71,55 @@ public:
 class Terminal : public IObserver
 {
 public:
-
     void NotifyV() override //const std::vector<std::string>& vc, std::time_t timestamp
     {
-
         std::unique_lock<std::mutex> lk(m);
-        cv.wait(lk, []{return ready;});
+        std::cout << "  notifyV before cv.walk" << std::endl;
+        /*cv.wait(lk, []{return ready;});*/
 
         //here out string to terminal
+        while(!finished){
+            while(vec_str.empty() && !finished)
+                cv.wait(lk);
 
+            if((vec_str.size()>0) && (!bt)){ // && (timestamp != 0)
+                std::cout << "bulk trmnl: ";
+                for(size_t n = 0;n < vec_str.size();n++){
+                    std::cout << vec_str.at(n);
 
-        if((vec_str.size()>0)){ // && (timestamp != 0)
-            std::cout << "bulk: ";
-            for(size_t n = 0;n < vec_str.size();n++){
-                std::cout << vec_str.at(n);
-
-                if(n != vec_str.size()-1){
-                    std::cout << ", ";
-
+                    if(n != vec_str.size()-1){
+                        std::cout << ", ";
+                    }
                 }
+                std::cout << std::endl;
+                bt = true;
+
+                /*if(bt && bf){
+                    vec_str.clear();
+                    bt=false;
+                    bf=false;
+                }*/
             }
-            std::cout << std::endl;
+
+            /*count_l++;
+            //finished=false;
+            if(count_l == 2){
+                vec_str.clear();
+                count_l=0;
+            }*/
+            //break;
         }
-
-
+        /*std::cout << "  processed = true" << std::endl;
         processed = true;
         //std::cout << "  Worker thread signals data processing completed\n";
 
         // Manual unlocking is done before notifying, to avoid waking up
         // the waiting thread only to block again (see notify_one for details)
         lk.unlock();
-        cv.notify_one();
-
+        cv.notify_one();*/
     }
 };
+
 class FileLogger : public IObserver
 {
 public:
@@ -109,7 +127,43 @@ public:
 
     void NotifyV() override //const std::vector<std::string>& vc, std::time_t timestamp
     {
+        //std::unique_lock<std::mutex> lk(m);
+        std::unique_lock<std::mutex> lk(m);
+        std::cout << "  notifyV before cv.walk" << std::endl;
+        /*cv.wait(lk, []{return ready;});*/
 
+        //here out string to terminal
+        while(!finished){
+            while(vec_str.empty() && !finished)
+                cv.wait(lk);
+
+            if((vec_str.size()>0) && (!bf)){ // && (timestamp != 0)
+                std::cout << "bulk fl: ";
+                for(size_t n = 0;n < vec_str.size();n++){
+                    std::cout << vec_str.at(n);
+
+                    if(n != vec_str.size()-1){
+                        std::cout << ", ";
+                    }
+                }
+                std::cout << std::endl;
+
+                bf = true;
+
+                /*if(bt && bf){
+                    vec_str.clear();
+                    bt=false;
+                    bf=false;
+                }*/
+            }
+            /*count_l++;
+            //finished=false;
+            if(count_l == 2){
+                vec_str.clear();
+                count_l=0;
+            }*/
+            //break;
+        }
         /*if(vc.size() > 0){
             std::string fname = "bulk"+std::to_string(timestamp)+".log";
             std::ofstream file(fname);
@@ -132,7 +186,6 @@ public:
 
         }*/
     }
-
 };
 
 struct Parser
@@ -154,7 +207,14 @@ public:
 
         if(cmd == "{"){
             if(count_block == 0){
-                Notify();
+
+                //Notify();
+                if(!finished){
+                    std::lock_guard<std::mutex> guard{m};
+                    //finished=true;
+                    cv.notify_one();
+                    //vec_str.clear();
+                }
             }
             count_block++;
         }
@@ -162,17 +222,40 @@ public:
             if(count_block >= 1){
                 count_block--;
                 if(count_block == 0){
-                    Notify();
+                    //std::cout << "  } count_block = 0" << std::endl;
+                    //Notify();
+                    if(!finished){
+                        std::lock_guard<std::mutex> guard{m};
+                        //finished=true;
+                        cv.notify_one();
+                        //vec_str.clear();
+                    }
                 }
             }
         }
         else{
-            vec_str.push_back(cmd);
-            if(vec_str.size() == 1){
-                timestamp = std::time(nullptr);
+            if(!finished){
+                std::lock_guard<std::mutex> guard{m};
+                vec_str.push_back(cmd);
+                std::cout << "   size vec_str = " << std::to_string(vec_str.size()) << std::endl;
+                /*if(vec_str.size() == 1){
+                    timestamp = std::time(nullptr);
+                }*/
+                if((vec_str.size() == N) && (count_block == 0)){
+                    //Notify();
+                    //finished=true;
+                    cv.notify_one();
+                    //vec_str.clear();
+                }
             }
-            if((vec_str.size() == N) && (count_block == 0)){
-                Notify();
+        }
+        {
+            std::lock_guard<std::mutex> guard{m};
+
+            if(bf && bt){
+                vec_str.clear();
+                bf=false;
+                bt=false;
             }
         }
     }
@@ -189,41 +272,51 @@ public:
             std::cout << std::endl;
             clear(vec_str, timestamp);
         }*/
-        {
+
+
+
+
+
+
+
+        /*{
             std::lock_guard<std::mutex> lk(m);
+
             ready = true;
-            //std::cout << "test_simple() signals data ready for processing\n";
+            std::cout << "-----test_simple() signals data ready for processing\n";
         }
 
-        //std::cout << "before cv.notify_one in test_simple\n";
+        std::cout << "-----before cv.notify_one in test_simple\n";
         cv.notify_one(); //notify_all();
-        //std::cout << "after cv.notify_one in test_simple\n";
+        std::cout << "-----after cv.notify_one in test_simple\n";
 
         // wait for the worker
         {
             std::unique_lock<std::mutex> lk(m);
-            //std::cout << "before cv.wait in test_simple\n";
+            std::cout << "-----before cv.wait in test_simple\n";
             cv.wait(lk, []{return processed;});
-            //std::cout << "after cv.wait in test_simple\n";
+            std::cout << "-----after cv.wait in test_simple\n";
+
 
             ready = false;
             processed = false;
+            std::cout << "-----clear vec_str\n";
             clear(vec_str, timestamp);
-        }
-
-
+        }*/
     }
+
     void clear(std::vector<std::string>& vec_str, std::time_t& timestamp){
         vec_str.clear();
         timestamp = 0;
     }
+
     unsigned get_count(){
         return count_block;
     }
 private:
     //std::vector<std::string> vec_str;
     std::time_t timestamp;
-    std::list<std::shared_ptr<IObserver>> _obs;
+    //std::list<std::shared_ptr<IObserver>> _obs;
     unsigned N, count_block;
 };
 
@@ -258,7 +351,7 @@ void receive(void* handle, std::string& line) // const char* data, std::size_t s
 {
     Handle* hndl = static_cast<Handle*>(handle);
     //std::string data_str = data;
-    //std::cout << line << std::endl;
+    std::cout << "***:" << line << std::endl;
     std::size_t pos = line.find("\n", 0);
     while(pos != std::string::npos)
     {
@@ -309,13 +402,28 @@ void receive(void* handle, std::string& line) // const char* data, std::size_t s
 
 
 }
-/*void disconnect(void* handle)
+void disconnect(void* handle)
 {
     Handle* hndl = static_cast<Handle*>(handle);
-    if(hndl->buffer.size()>0){
+
+    if(!finished && (vec_str.size() > 0) && (hndl->parser.get_count() == 0)){
+        std::lock_guard<std::mutex> guard{m};
+        cv.notify_one();
+
+    }
+    finished = true;
+    /*if((vec_str.size() > 0) && (hndl->count_block == 0)){
+        for(std::string& str : vec_str){
+            std::cout << str << ",";
+        }
+        std::cout << std::endl;
+        clear(vec_str, timestamp);
+    }*/
+
+    /*if(hndl->buffer.size()>0){
         hndl->send_data();
         hndl->buffer.clear();
-    }
+    }*/
     delete hndl;
-}*/
+}
 //}
