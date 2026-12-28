@@ -11,8 +11,9 @@ file(GLOB SRCS
     src/*.cpp
 )
 # include_directories(/usr/include/eigen3)
-find_package(PkgConfig REQUIRED)
-pkg_check_module(EIGEN3 REQUIRED eigen3)
+# find_package(PkgConfig REQUIRED)
+# pkg_check_module(EIGEN3 REQUIRED eigen3)
+find_package(Eigen3 3.4 REQUIRED NO_MODULE)
 
 set(DEMO_COMMON_HDRS
     demo/helpers.h
@@ -27,8 +28,8 @@ add_executable(${PROJECT_NAME} "main.cpp"
     ${SRCS}
     ${HRDS}
     )
-target_include_directories(${PROJECT_NAME} PRIVATE ${EIGEN3_INCLUDE_DIRS})
-
+# target_include_directories(${PROJECT_NAME} PRIVATE ${EIGEN3_INCLUDE_DIRS})
+target_link_libraries(${PROJECT_NAME} PRIVATE Eigen3::Eigen)
 # set_target_properties(
 #        print_ip PROPERTIES
 #        CXX_STANDARD 14
