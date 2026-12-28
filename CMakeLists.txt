@@ -1,8 +1,8 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.5)
 
 project(hw37_mlp)
 option(WITH_BOOST_TEST "Whether to build Boost test" OFF)
-add_executable(${PROJECT_NAME} "main.cpp")
+# add_executable(${PROJECT_NAME} "main.cpp")
 set(CMAKE_CXX_STANDARD 17)
 file(GLOB HRDS
     include/*.h
