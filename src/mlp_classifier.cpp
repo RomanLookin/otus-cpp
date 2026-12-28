@@ -25,10 +25,10 @@ VectorXf softmax(const VectorXf& v) {
     VectorXf res{v.rows()};
     float denominator = 0.0f;
 
-    for (size_t i = 0; i < v.rows(); ++i) {
+    for (long int i = 0; i < v.rows(); ++i) {
         denominator += std::exp(v(i));
     }
-    for (size_t i = 0; i < v.rows(); ++i) {
+    for (long int i = 0; i < v.rows(); ++i) {
         res(i) = std::exp(v(i))/denominator;
     }    
     return res;
@@ -61,7 +61,7 @@ MlpClassifier::probas_t MlpClassifier::predict_proba(const features_t& feat) con
     auto o2 = softmax(w2_ * o1);
 
     probas_t res;
-    for (size_t i = 0; i < o2.rows(); ++i) {
+    for (long int i = 0; i < o2.rows(); ++i) {
         res.push_back(o2(i));
     }
     return res;
