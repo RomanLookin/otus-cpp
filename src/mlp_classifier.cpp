@@ -15,7 +15,7 @@ auto sigma(T x) {
 
 VectorXf sigmav(const VectorXf& v) {
     VectorXf res{v.rows()};
-    for (size_t i = 0; i < v.rows(); ++i) {
+    for (long int i = 0; i < v.rows(); ++i) {
         res(i) = sigma(v(i));
     }
     return res;
