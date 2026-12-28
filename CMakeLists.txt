@@ -1,15 +1,38 @@
 cmake_minimum_required(VERSION 2.8)
 
-project(print_ip)
+project(hw37_mlp)
 option(WITH_BOOST_TEST "Whether to build Boost test" OFF)
 add_executable(${PROJECT_NAME} "main.cpp")
-#set_target_properties(
+set(CMAKE_CXX_STANDARD 17)
+file(GLOB HRDS
+    include/*.h
+)
+file(GLOB SRCS
+    src/*.cpp
+)
+include_directories(/usr/include/eigen3)
+set(DEMO_COMMON_HDRS
+    demo/helpers.h
+)
+
+set(DEMO_COMMON_SRCS
+    demo/helpers.cpp
+)
+add_executable(${PROJECT_NAME} "main.cpp"
+    ${DEMO_COMMON_SRCS}
+    ${DEMO_COMMON_HDRS}
+    ${SRCS}
+    ${HRDS}
+    )
+
+
+# set_target_properties(
 #        print_ip PROPERTIES
 #        CXX_STANDARD 14
 #        CXX_STANDARD_REQUIRED ON
 #)
 set(CMAKE_CXX_EXTENSIONS OFF)      # no vendor-specific extensions
-set_property(TARGET print_ip PROPERTY CXX_STANDARD 20)
+#set_property(TARGET print_ip PROPERTY CXX_STANDARD 20)
 
 if(WITH_BOOST_TEST)
     find_package(Boost COMPONENTS unit_test_framework REQUIRED)
@@ -44,7 +67,7 @@ if (MSVC)
         )
     endif()
 else ()
-    target_compile_options(print_ip PRIVATE
+    target_compile_options(hw37_mlp PRIVATE
         -Wall -Wextra -pedantic -Werror
     )
     #target_compile_options(helloworld PRIVATE
@@ -57,7 +80,7 @@ else ()
     endif()
 endif()
 
-install(TARGETS print_ip RUNTIME DESTINATION bin)
+install(TARGETS hw37_mlp RUNTIME DESTINATION bin)
 
 set(CPACK_GENERATOR DEB)
 set(CPACK_PACKAGE_VERSION_MAJOR "0")
