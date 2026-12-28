@@ -1,121 +1,79 @@
 #include <iostream>
-#include <type_traits>
-#include <vector>
-#include <list>
-#include <utility>
-//#pragma once
-#include <string>
-#include <tuple>
+#include <fstream>
+
+#include <Eigen/Dense>
+
+//#include <mnist/mlp_classifier.h>
+#include "include/mlp_classifier.h"
+
+#include "demo/helpers.h"
+
+using namespace std;
 
 
+const size_t input_dim = 784;
+const size_t hidden_dim = 128;
+const size_t output_dim = 10;
 
-namespace Impl
-{
-template <typename NotString> inline constexpr bool isString  = false;
-template <> inline constexpr bool isString<std::string>       = true;
-template <> inline constexpr bool isString<char*>             = true;
-template <> inline constexpr bool isString<const char*>       = true;
-template <> inline constexpr bool isString<const char* const> = true;
-template <> inline constexpr bool isString<std::string_view>  = true;
+using namespace mnist;
 
-template <std::size_t N> inline constexpr bool isString<char[N]> = true;
-}
+double accuracy(const std::vector<int>& y_true, const std::vector<int>& y_pred) {
+    if (y_true.size() != y_pred.size()) return 0.0;
 
-
-template <typename Object,
-          typename = decltype(std::declval<Object>().to_string())>
-std::string makeString(const Object& object)
-{
-    return object.to_string();
-}
-
-namespace Impl { bool acceptNumber(int); }
-
-// (2)
-template <typename Numeric>
-auto makeString(Numeric value,
-                       decltype(Impl::acceptNumber(value))* = nullptr)
-{
-
-    std::vector<unsigned int> vc;
-    size_t count_byte = sizeof(Numeric);
-    long long mask = 0xff;
-
-
-    for(size_t l=0; l< count_byte;l++){
-
-        unsigned per = (value & mask) >> (l*8);
-        vc.push_back(per);
-        mask = mask * 256;
-    }
-    std::string out_str;
-    for(int l=vc.size()-1;l>=0;l--){
-        out_str += std::to_string(vc.at(l));
-
-        if(l!=0)out_str += ".";
+    int correct = 0;
+    for (size_t i = 0; i < y_true.size(); ++i) {
+        if (y_true[i] == y_pred[i]) {
+            ++correct;
+        }
     }
 
-    return out_str;
+    return static_cast<double>(correct) / y_true.size() * 100.0;
 }
 
-template <typename Iterable>
-auto makeString(const Iterable& iterable)
-    -> std::enable_if_t<!Impl::isString<Iterable>,
-        decltype(makeString(*std::begin(iterable)))> //decltype(makeString(*std::begin(iterable)))
+int main(int argc, char* argv[])
 {
-    std::string result;
-    for (const auto& i : iterable)
-    {
-        if (!result.empty())
-            result += '.';
-        result += std::to_string(i);//makeString(i);
+
+    if(argc != 4){
+        cout << "too many arguments. Need w1, w2 and mnistClasses" << endl;
+        return 0;
     }
 
-    return result;
+
+    auto w1 = read_mat_from_file(input_dim, hidden_dim, "./"+std::string(argv[1]));
+    auto w2 = read_mat_from_file(hidden_dim, output_dim, "./"+std::string(argv[2]));
+    std::ifstream test_data{"./"+std::string(argv[3])};//test_mnist_mlp_classes.txt"};_head10_2
+
+
+
+    if (!test_data.is_open()) {
+        std::cerr << "Не удалось открыть файл!" << std::endl;
+        return 1;
+    }
+    auto clf = MlpClassifier{w1.transpose(), w2.transpose()};
+
+    auto features = MlpClassifier::features_t{};
+
+
     
-}
+    std::vector<int> vec_ytrue, vec_ypred;
 
-template <typename String>
-auto makeString(const String& s)
-    -> std::enable_if_t<Impl::isString<String>, std::string>
-{
-    return s;
-}
+    std::string line;
+    std::getline(test_data, line);
 
-
-
-template <typename... Args>
-void printImpl(const Args&... tupleArgs) {
-    size_t index = 0;
-    auto printElem = [&index](const auto& x) {
-        if (index++ > 0)
-            std::cout << ".";
-        std::cout << x;
-        };
-
-    (printElem(tupleArgs), ...);
-}
-
-template <typename... Args>
-void makeString(const std::tuple<Args...>& tp) {
-    std::apply(printImpl<Args...>, tp);
-}
-
-
-
-
-
-int main()
-{
-    std::cout << makeString<int8_t>(-1) << std::endl;
-    std::cout << makeString<int16_t>(0) << std::endl;
-    std::cout << makeString<int32_t>(2130706433) << std::endl;
-    std::cout << makeString<int64_t>(8875824491850138409) << std::endl;
-    std::cout << makeString("Hello, World!") << std::endl;
-    std::cout << makeString(std::vector<int>{100, 200, 300, 400}) << std::endl; 
-    std::cout << makeString(std::list<short>{400, 300, 200, 100}) << std::endl;
-
-    makeString(std::make_tuple(123, 456, 789, 0));
-
+    
+    for (;;) {
+    
+        size_t y_true;
+        
+        if (!read_features2(test_data, features, y_true)) {
+            break;
+        }
+        vec_ytrue.push_back(y_true);
+        auto y_pred = clf.predict(features);
+        vec_ypred.push_back(y_pred);
+        
+    }
+    
+    cout << "acc=" << accuracy(vec_ytrue, vec_ypred) << " %" << endl;
     return 0;
 }
